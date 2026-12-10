@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<script>(async()=>{if("serviceWorker" in navigator){const regs=await navigator.serviceWorker.getRegistrations();for(const r of regs)await r.unregister();}if("caches" in window){const keys=await caches.keys();for(const k of keys)await caches.delete(k);}})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Live â€” Kodi Manager | Ingia</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 55%, #0d9488 100%);
+    padding: 14px; color: #1e293b;
+  }
+  .card {
+    background: #ffffff; width: 100%; max-width: 390px; border-radius: 22px;
+    padding: 24px 20px; box-shadow: 0 22px 48px rgba(0,0,0,0.38);
+  }
+  .brand {
+    background: linear-gradient(90deg, #0284c7, #0d9488); color: #fff; text-align: center;
+    padding: 12px; border-radius: 13px; font-weight: 700; font-size: 17px; margin-bottom: 16px;
+  }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tab-btn {
+    flex: 1; padding: 10px 8px; border-radius: 10px; border: 1.5px solid #cbd5e1;
+    background: #f8fafc; color: #475569; font-weight: 700; font-size: 13.5px; cursor: pointer;
+  }
+  .tab-btn.active { background: #0284c7; color: #ffffff; border-color: #0284c7; }
+  label { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+  input {
+    width: 100%; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px;
+    font-size: 14.5px; margin-bottom: 14px; outline: none;
+  }
+  input:focus { border-color: #0284c7; }
+  .primary-btn {
+    width: 100%; padding: 12px; border: none; border-radius: 11px;
+    background: linear-gradient(90deg, #059669, #0d9488); color: #fff;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .msg {
+    min-height: 20px; font-size: 13px; font-weight: 600; color: #dc2626;
+    text-align: center; margin-bottom: 10px;
+  }
+  .msg.ok { color: #059669; }
+  .hidden { display: none; }
+</style>
+<script>
+// Zuia maombi yoyote ya mtandaoni yasikwamishe mfumo ukiwa offline
+(function() {
+  if (window.fetch) {
+    var origFetch = window.fetch;
+    window.fetch = function(url) {
+      if (typeof url === "string" && /^https?:\/\//i.test(url)) {
+        return Promise.resolve(new Response("{}", { status: 200 }));
+      }
+      return origFetch.apply(this, arguments);
+    };
+  }
+})();
+</script>
+<link rel="manifest" href="./manifest.json"><script>if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("./sw.js")</script>
+<style>[class*="cam-" i],[id*="cam" i],[onclick*="cam" i],[onclick*="Camera" i],[onclick*="camera" i]{display:none!important}</style>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister()));}if("caches" in window){caches.keys().then(k=>k.forEach(x=>caches.delete(x)));}</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.unregister()));}if("caches" in window){caches.keys().then(k=>k.forEach(x=>caches.delete(x)));}</script>
+</head>
+<body>
+
+<div class="card">
+  <div class="brand">World Live â€” Kodi Manager</div>
+
+  <div class="tabs">
+    
+      <span style="color:#64748b;">|</span>
+    </div>
+
+    <div class="cam-filter-row">
+    </div>
+  </div>
+
+  <div class="cam-bottom-overlay">
+      <div class="cam-shutter-core"></div>
+    </button>
+  </div>
+</div>
+
+<script>
+(function() {
+  var camStream = null;
+  var mediaRecorder = null;
+  var recordedChunks = [];
+  var isMirror = true;
+  var recTimerInterval = null;
+  var recSeconds = 0;
+  var deviceIndex = 0;
+
+  var currentZoom = 1;
+  var currentFilter = "none";
+  var brightLevels = [1, 1.18, 1.35, 0.88];
+  var brightIdx = 0;
+
+    var card = document.querySelector(".wl-card, .card, form");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "wl-cam-launch-btn";
+      card.appendChild(btn);
+    }
+  }
+
+  function applyVisuals() {
+    if (!vid) return;
+    var mirrorStr = isMirror ? "scaleX(-1) " : "";
+    vid.style.transform = mirrorStr + "scale(" + currentZoom + ")";
+    var bVal = brightLevels[brightIdx];
+    var baseF = currentFilter === "none" ? "" : currentFilter + " ";
+    vid.style.filter = baseF + "brightness(" + bVal + ")";
+  }
+
+    isMirror = !isMirror;
+    applyVisuals();
+  };
+
+    currentZoom = z;
+      if (b.id !== "camBrightBtn") b.classList.remove("active");
+    });
+    if (el) el.classList.add("active");
+    applyVisuals();
+  };
+
+    currentFilter = f;
+    if (el) el.classList.add("active");
+    applyVisuals();
+  };
+
+  window.cycleCamBrightness = function() {
+    brightIdx = (brightIdx + 1) % brightLevels.length;
+    var pct = Math.round(brightLevels[brightIdx] * 100);
+    document.getElementById("camBrightBtn").textContent = "â˜€ï¸ Mwanga: " + pct + "%";
+    applyVisuals();
+  };
+
+    document.getElementById("camGrid").classList.toggle("hidden");
+  };
+
+  function stopTracks() {
+    if (camStream) {
+      camStream.getTracks().forEach(function(t) { t.stop(); });
+      camStream = null;
+    }
+  }
+
+    stopTracks();
+    var promptBox = document.getElementById("camPromptBox");
+    var promptText = document.getElementById("camPromptText");
+
+    var constraintsList = deviceId
+      ? [
+        ]
+      : [
+        ];
+
+    var lastErr = null;
+    for (var i = 0; i < constraintsList.length; i++) {
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia(constraintsList[i]);
+        lastErr = null;
+        break;
+      } catch (e) {
+        lastErr = e;
+        camStream = null;
+      }
+    }
+
+    if (camStream) {
+      promptBox.classList.add("hidden");
+      vid.muted = true;
+      vid.playsInline = true;
+      vid.srcObject = camStream;
+      try { await vid.play(); } catch (e) {}
+      applyVisuals();
+
+      if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+        try {
+        } catch (e) {}
+      }
+    } else {
+      promptBox.classList.remove("hidden");
+      promptText.innerHTML = "<span style='color:#f87171; font-weight:700;'>Imegoma (" + errInfo + ")</span><br><br>" +
+    }
+  };
+
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    }
+      isMirror = (deviceIndex === 0);
+    } else {
+    }
+  };
+
+  };
+
+    if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+    clearInterval(recTimerInterval);
+    stopTracks();
+  };
+
+  function updateTimer() {
+    if (mediaRecorder && mediaRecorder.state === "paused") return;
+    recSeconds++;
+    var m = String(Math.floor(recSeconds / 60)).padStart(2, "0");
+    var s = String(recSeconds % 60).padStart(2, "0");
+    document.getElementById("camTimer").textContent = "REC â€¢ " + m + ":" + s;
+  }
+
+  window.handleLeftCamAction = function() {
+    var leftBtn = document.getElementById("camLeftActionBtn");
+    var dot = document.getElementById("camDot");
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.pause();
+      leftBtn.textContent = "â–¶ï¸";
+      dot.className = "cam-dot paused";
+      return;
+    }
+    if (mediaRecorder && mediaRecorder.state === "paused") {
+      mediaRecorder.resume();
+      leftBtn.textContent = "â¸ï¸";
+      dot.className = "cam-dot rec";
+      return;
+    }
+  };
+
+  window.toggleProRecording = function() {
+    if (!camStream) {
+      return;
+    }
+    var leftBtn = document.getElementById("camLeftActionBtn");
+
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+      mediaRecorder.stop();
+      clearInterval(recTimerInterval);
+      document.getElementById("camShutterBtn").classList.remove("recording");
+      document.getElementById("camDot").className = "cam-dot";
+      document.getElementById("camTimer").textContent = "LIVE â€¢ 00:00";
+      leftBtn.textContent = "â¬‡ï¸";
+      return;
+    }
+
+    recordedChunks = [];
+    var mimes = [
+    ];
+    var picked = null;
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported) {
+      for (var i = 0; i < mimes.length; i++) {
+        if (MediaRecorder.isTypeSupported(mimes[i].m)) { picked = mimes[i]; break; }
+      }
+    }
+
+    try {
+      mediaRecorder = picked
+        : new MediaRecorder(camStream);
+    } catch (e) {
+      mediaRecorder = new MediaRecorder(camStream);
+    }
+
+    mediaRecorder.ondataavailable = function(e) {
+      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = function() {
+    };
+
+    mediaRecorder.start(1000);
+    recSeconds = 0;
+    document.getElementById("camTimer").textContent = "REC â€¢ 00:00";
+    document.getElementById("camShutterBtn").classList.add("recording");
+    document.getElementById("camDot").className = "cam-dot rec";
+    leftBtn.textContent = "â¸ï¸";
+    recTimerInterval = setInterval(updateTimer, 1000);
+  };
+
+    var a = document.createElement("a");
+    var stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+})();
+</script>
+<!-- WL_PRO_CAM_END -->
+</body>
+</html>

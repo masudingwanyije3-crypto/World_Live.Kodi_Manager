@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Live — Kodi Manager | Ingia</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 55%, #0d9488 100%);
+    padding: 14px; color: #1e293b;
+  }
+  .card {
+    background: #ffffff; width: 100%; max-width: 390px; border-radius: 22px;
+    padding: 24px 20px; box-shadow: 0 22px 48px rgba(0,0,0,0.38);
+  }
+  .brand {
+    background: linear-gradient(90deg, #0284c7, #0d9488); color: #fff; text-align: center;
+    padding: 12px; border-radius: 13px; font-weight: 700; font-size: 17px; margin-bottom: 16px;
+  }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tab-btn {
+    flex: 1; padding: 10px 8px; border-radius: 10px; border: 1.5px solid #cbd5e1;
+    background: #f8fafc; color: #475569; font-weight: 700; font-size: 13.5px; cursor: pointer;
+  }
+  .tab-btn.active { background: #0284c7; color: #ffffff; border-color: #0284c7; }
+  label { display: block; font-size: 12.5px; font-weight: 700; color: #334155; margin-bottom: 5px; }
+  input {
+    width: 100%; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px;
+    font-size: 14.5px; margin-bottom: 14px; outline: none;
+  }
+  input:focus { border-color: #0284c7; }
+  .primary-btn {
+    width: 100%; padding: 12px; border: none; border-radius: 11px;
+    background: linear-gradient(90deg, #059669, #0d9488); color: #fff;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .msg {
+    min-height: 20px; font-size: 13px; font-weight: 600; color: #dc2626;
+    text-align: center; margin-bottom: 10px;
+  }
+  .msg.ok { color: #059669; }
+  .hidden { display: none; }
+</style>
+<script>
+// Zuia maombi yoyote ya mtandaoni yasikwamishe mfumo ukiwa offline
+(function() {
+  if (window.fetch) {
+    var origFetch = window.fetch;
+    window.fetch = function(url) {
+      if (typeof url === "string" && /^https?:\/\//i.test(url)) {
+        return Promise.resolve(new Response("{}", { status: 200 }));
+      }
+      return origFetch.apply(this, arguments);
+    };
+  }
+})();
+</script>
+</head>
+<body>
+
+<div class="card">
+  <div class="brand">World Live — Kodi Manager</div>
+
+  <div class="tabs">
+    <button type="button" class="tab-btn active" id="tabLogin" onclick="switchMode('login')">Ingia</button>
+    <button type="button" class="tab-btn" id="tabReg" onclick="switchMode('reg')">Sajili Akaunti</button>
+  </div>
+
+  <div id="statusMsg" class="msg"></div>
+
+  <!-- FOMU YA KUINGIA -->
+  <form id="loginForm" onsubmit="handleLogin(event)">
+    <label>Jina la Akaunti (Username / Email)</label>
+    <input type="text" id="loginUser" placeholder="Andika jina lako" autocomplete="off" required>
+
+    <label>PIN Yako (Namba Tarakimu 2 hadi 8)</label>
+    <input type="password" id="loginPin" maxlength="8" inputmode="numeric" pattern="[0-9]*" placeholder="••••" required>
+
+    <button type="submit" class="primary-btn">Ingia Kwenye Mfumo →</button>
+  </form>
+
+  <!-- FOMU YA USAJILI WA FARAGHA -->
+  <form id="regForm" class="hidden" onsubmit="handleRegister(event)">
+    <label>Jina la Akaunti (Username / Email)</label>
+    <input type="text" id="regUser" placeholder="Mfano: JUMANKELEGO@GMAIL.COM" autocomplete="off" required>
+
+    <label>Tengeneza PIN Yako (Namba Tarakimu 2 hadi 8)</label>
+    <input type="password" id="regPin" maxlength="8" inputmode="numeric" pattern="[0-9]*" placeholder="Mfano: 12 au 1234 au 123456" required>
+
+    <button type="submit" class="primary-btn">Hifadhi & Ingia →</button>
+  </form>
+</div>
+
+<script>
+  var COMPOSITE_VAULT_KEY = "wl_kodi_composite_vault_v2";
+  var LAST_USER_KEY = "wl_kodi_last_user_v2";
+
+  function getVault() {
+    try { return JSON.parse(localStorage.getItem(COMPOSITE_VAULT_KEY) || "{}"); } catch (e) { return {}; }
+  }
+  function saveVault(obj) {
+    localStorage.setItem(COMPOSITE_VAULT_KEY, JSON.stringify(obj));
+  }
+  function makeCompositeKey(user, pin) {
+    return user.trim().toUpperCase() + "::" + pin.trim();
+  }
+  function setMsg(text, isOk) {
+    var el = document.getElementById("statusMsg");
+    el.textContent = text || "";
+    el.className = "msg" + (isOk ? " ok" : "");
+  }
+  function switchMode(mode) {
+    setMsg("");
+    document.getElementById("loginForm").classList.toggle("hidden", mode !== "login");
+    document.getElementById("regForm").classList.toggle("hidden", mode !== "reg");
+    document.getElementById("tabLogin").classList.toggle("active", mode === "login");
+    document.getElementById("tabReg").classList.toggle("active", mode === "reg");
+  }
+
+  function handleLogin(e) {
+    e.preventDefault();
+    var u = (document.getElementById("loginUser").value || "").trim().toUpperCase();
+    var p = (document.getElementById("loginPin").value || "").trim();
+    var key = makeCompositeKey(u, p);
+    var vault = getVault();
+
+    if (!vault[key]) {
+      document.getElementById("loginPin").value = "";
+      return setMsg("Jina au PIN haijasajiliwa. Hakikisha tarakimu zote za PIN.");
+    }
+
+    localStorage.setItem(LAST_USER_KEY, vault[key].storageId);
+    window.location.href = "Kodi_Manager_Simu.html?user=" + encodeURIComponent(vault[key].storageId);
+  }
+
+  function handleRegister(e) {
+    e.preventDefault();
+    var u = (document.getElementById("regUser").value || "").trim().toUpperCase();
+    var p = (document.getElementById("regPin").value || "").trim();
+
+    if (u.length < 2) return setMsg("Weka jina la akaunti (angalau herufi 2).");
+    if (!/^\d{2,8}$/.test(p)) return setMsg("PIN lazima iwe namba (tarakimu 2 hadi 8).");
+
+    var key = makeCompositeKey(u, p);
+    var vault = getVault();
+
+    if (vault[key]) {
+      return setMsg("Akaunti yenye Jina na PIN hii tayari ipo. Bofya 'Ingia' juu.");
+    }
+
+    var storageId = "ACC_" + u + "_L" + p.length + "_" + p;
+    vault[key] = { user: u, pin: p, storageId: storageId, createdAt: Date.now() };
+    saveVault(vault);
+
+    localStorage.setItem(LAST_USER_KEY, storageId);
+    window.location.href = "Kodi_Manager_Simu.html?user=" + encodeURIComponent(storageId);
+  }
+</script>
+
+
+
+
+
+
+
+
+</body>
+</html>
